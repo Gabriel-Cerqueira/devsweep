@@ -1,106 +1,134 @@
-# DevSweep
+<div align="center">
 
-DevSweep é um utilitário nativo de linha de comando e interface de terminal (TUI) de alto desempenho desenvolvido em Rust, projetado para varredura, análise e limpeza de caches e artefatos de compilação gerados em ambientes de desenvolvimento.
+<h1>DevSweep</h1>
 
-A ferramenta detecta diretórios de compilação descartáveis em múltiplos ecossistemas (Rust, Node.js, Python, Java/Gradle, .NET, C/C++, Flutter, entre outros) e recupera espaço em disco de forma segura, sem colocar o código-fonte em risco.
+<p>Encontra pastas <code>target/</code>, <code>node_modules/</code>, <code>.venv/</code> e outros caches de build espalhados pelos seus projetos e manda para a Lixeira.</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Rust-2024-181717?style=flat-square&logo=rust&logoColor=white" alt="Rust 2024">
+  <img src="https://img.shields.io/badge/plataforma-Windows%2010%2F11-24292e?style=flat-square" alt="Windows 10/11">
+  <a href="https://github.com/Gabriel-Cerqueira/rusthub/blob/main/LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-181717?style=flat-square" alt="Licença MIT"></a>
+</p>
+
+<p>
+  <a href="#uso-rapido">Uso rápido</a> ·
+  <a href="#ecossistemas">Ecossistemas</a> ·
+  <a href="#como-evita-acidentes">Segurança</a> ·
+  <a href="#atalhos-e-flags">Atalhos e flags</a>
+</p>
+
+</div>
+
+> [!NOTE]
+> O DevSweep agora também faz parte do **[RustHub](https://github.com/Gabriel-Cerqueira/rusthub)** (como `rusthub sweep` e na aba `F3`). O binário standalone `devsweep.exe` continua disponível via `--features standalone`.
+
+<p align="center">
+  <img src="assets/devsweep-demo.gif" width="760" alt="Interface de terminal do DevSweep listando e limpando caches de projetos">
+</p>
 
 ---
 
-## Recursos
+## Por que eu fiz isso
 
-- **Detecção Multiecossistema**: Identifica artefatos de build nos principais ambientes de desenvolvimento:
-  - **Rust**: `target/`
-  - **Node.js / Web**: `node_modules/`, `.next/`, `.nuxt/`, `.turbo/`, `.dist/`, `.output/`, `.svelte-kit/`, `.astro/`
-  - **Python**: `.venv/`, `venv/`, `env/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `.coverage`
-  - **Java / Gradle / Maven**: `build/`, `.gradle/`, `out/`, `target/`
-  - **.NET / C#**: `bin/`, `obj/`
-  - **C / C++ / CMake**: `build/`, `cmake-build-debug/`, `cmake-build-release/`, `out/`
-  - **Flutter / Dart**: `.dart_tool/`, `build/`
-  - **Elixir**: `_build/`, `deps/`
-  - **PHP / Composer**: `vendor/`
-- **Interface de Terminal Interativa (TUI)**: Construída com `ratatui` e `crossterm`, oferecendo varredura em tempo real, ordenação, filtros, auto-scrolling suave e inspeção detalhada de projetos.
-- **Varredura Multithreaded de Alta Performance**: Utiliza `jwalk` e `rayon` para travessia paralela de diretórios e cálculo rápido do tamanho dos arquivos.
-- **Segurança por Padrão**:
-  - Validação estrita de caminhos para impedir exclusões acidentais fora da raiz do projeto ou em pastas de sistema.
-  - Integração com a Lixeira do sistema operacional por padrão (via APIs do Windows Shell), com opção explícita para exclusão permanente.
-- **Modo CLI**: Comandos diretos de varredura e limpeza em lote para automação e scripts.
+Depois de alguns meses testando projetos em Rust, Node, Python e Java, o SSD simplesmente ficava lotado de dependências. Consegui perceber mais claramente quando eu utilizei o WizTree para inspecionar meu PC
+
+Em vez de ficar abrindo pasta por pasta apagando coisa, fiz o DevSweep para mostrar tudo ordenado por tamanho e idade e limpar sem esforço.
 
 ---
 
-## Uso
+## Uso rápido
 
-### Modo Interativo (TUI)
-Inicie o painel interativo no diretório atual ou em um caminho específico:
-```bash
-# Varrer diretório atual
+```powershell
+# Abrir o painel interativo na pasta atual (ou em outra pasta)
 devsweep
+devsweep tui C:\projetos
 
-# Varrer um diretório ou workspace específico
-devsweep tui C:\Users\<Usuario>\Documents\GitHub
-```
-
-#### Atalhos de Teclado na TUI
-| Tecla | Ação |
-| :--- | :--- |
-| `Up` / `Down` ou `k` / `j` | Mover o cursor de seleção (com rolagem automática da visualização) |
-| `PgUp` / `PgDown` | Rolar página para cima ou para baixo |
-| `Space` | Alternar seleção do projeto destacado |
-| `a` | Selecionar / desselecionar todos os projetos |
-| `d` / `Delete` | Abrir modal de confirmação de limpeza |
-| `s` | Alternar ordenação (Tamanho, Idade, Nome, Ecossistema) e direção |
-| `f` | Filtrar por ecossistema |
-| `/` | Ativar busca em tempo real |
-| `r` | Reiniciar a varredura |
-| `?` / `h` | Exibir janela de ajuda e atalhos |
-| `Esc` | Limpar busca / Fechar modal ativo |
-| `q` | Encerrar o programa |
-
----
-
-### Interface de Linha de Comando (CLI)
-
-#### Varrer Diretório (Scan)
-Executa a varredura não-interativa e exibe um relatório formatado com o espaço recuperável:
-```bash
+# Ver o que dá para recuperar sem apagar nada
 devsweep scan C:\projetos
 
-# Filtrar por ecossistema
-devsweep scan C:\projetos --type node
-
-# Exibir apenas projetos inativos há mais de 30 dias
-devsweep scan C:\projetos --older-than 30
+# Simular a limpeza antes de confirmar
+devsweep clean C:\projetos --dry-run
 ```
 
-#### Limpar Artefatos (Clean)
-Executa a limpeza diretamente pela linha de comando:
-```bash
-# Limpeza com confirmação interativa
-devsweep clean C:\projetos
+No meu próprio repositório `rusthub`, `devsweep scan . --json` encontrou o `target/` (1,7 GB, 4.700 arquivos) em **1,1s**.
 
-# Simulação (Dry run - nenhum arquivo é excluído)
-devsweep clean C:\projetos --dry-run
+---
 
-# Limpar todos os projetos encontrados sem confirmação interativa
-devsweep clean C:\projetos --all --yes
+## Ecossistemas
 
-# Limpar apenas ambientes virtuais Python inativos há mais de 60 dias
-devsweep clean C:\projetos --type python --older-than 60 --yes
+| Ecossistema | Pastas detectadas |
+| :--- | :--- |
+| Rust | `target/` |
+| Node.js / Web | `node_modules/`, `.next/`, `.nuxt/`, `.turbo/`, `.svelte-kit/`, `.astro/`, `.dist/`, `.output/` |
+| Python | `.venv/`, `venv/`, `env/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `.coverage` |
+| Java / Gradle / Maven | `build/`, `.gradle/`, `out/`, `target/` |
+| .NET / C# | `bin/`, `obj/` |
+| C / C++ / CMake | `build/`, `cmake-build-debug/`, `cmake-build-release/`, `out/`, `bin/` |
+| Flutter / Dart | `.dart_tool/`, `build/` |
+| Elixir | `_build/`, `deps/` |
+| PHP / Composer | `vendor/` |
 
-# Exclusão permanente em vez de enviar para a Lixeira
+---
+
+## Como evita acidentes
+
+- **Lixeira por padrão:** nada some de vez a menos que você passe `--permanent` (ou escolha isso no modal).
+- **Só apaga pasta conhecida:** apenas os nomes listados acima passam na validação. `src/`, documentos e a própria pasta raiz do projeto são bloqueados.
+- **Não segue links/atalhos:** symlinks e junctions são ignorados na varredura e bloqueados na exclusão (lógica compartilhada em `rusthub-fs`).
+
+---
+
+## Atalhos e flags
+
+<details>
+<summary><strong>Ver atalhos da TUI e opções extras da CLI</strong></summary>
+
+<br>
+
+**Atalhos da TUI (`?` abre na tela):**
+
+| Tecla | Ação |
+| :--- | :--- |
+| `Up` / `Down` ou `j` / `k` | Mover seleção |
+| `Space` / `a` | Marcar item / marcar ou desmarcar todos |
+| `d` / `Delete` | Abrir confirmação de limpeza |
+| `s` | Trocar ordenação (Tamanho, Idade, Nome, Tipo) |
+| `f` | Filtrar por ecossistema (todos os 9) |
+| `/` | Buscar em tempo real |
+| `r` | Varrer de novo |
+| `Esc` / `q` | Limpar busca ou voltar ao Hub / sair |
+
+**Flags úteis da CLI:**
+
+```powershell
+# Apenas projetos Node ou JSON para scripts
+devsweep scan C:\projetos --type node
+devsweep scan C:\projetos --json
+
+# Só limpar caches parados há mais de 30 dias
+devsweep clean C:\projetos --older-than 30 --yes
+
+# Apagar direto, sem passar pela Lixeira
 devsweep clean C:\projetos --type rust --permanent --yes
 ```
 
+**Compilar sozinho a partir do RustHub:**
+
+```powershell
+cargo build --release -p devsweep --features standalone
+```
+
+</details>
+
 ---
 
-## Arquitetura de Segurança e Validação
+## Limitações
 
-1. **Validação de Escopo de Caminho**: Cada candidato à exclusão é verificado para garantir que está localizado estritamente dentro da raiz do projeto correspondente.
-2. **Lista Branca (*Whitelist*)**: Apenas pastas explicitamente categorizadas como alvos de compilação (ex: `target`, `node_modules`, `.venv`) são elegíveis para exclusão.
-3. **Bloqueio de Raiz**: Tentativas de apontar para diretórios raiz, unidades de disco ou a própria pasta do projeto são bloqueadas automaticamente.
-4. **Integração com a Lixeira**: As deleções padrão invocam APIs do Shell do sistema operacional (`SHFileOperation` / `IFileOperation` no Windows), permitindo restauração caso necessário.
+- Focado e testado no Windows 10/11 (integração com Lixeira usa `trash`).
+- Arquivos travados por algum editor/compilador aberto falham individualmente e são reportados no final sem interromper o resto.
 
 ---
 
-## Licença
-
-Este projeto está sob a licença MIT. Consulte o arquivo [LICENSE](LICENSE) para obter mais detalhes.
+<p align="center">
+  <sub>Feito por <a href="https://github.com/Gabriel-Cerqueira">Gabriel Cerqueira</a> · Licença MIT</sub>
+</p>
